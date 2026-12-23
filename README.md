@@ -160,3 +160,21 @@ The application includes one-click quick-fill buttons on the Sign In page for im
    > *Answer:* We use stateless Spring Security with JWT tokens. The client sends a `Bearer <token>` header on authenticated requests. Role-based method security (`@PreAuthorize("hasRole('ADMIN')")`) protects all administrative CRUD operations.
 3. **How is the database initialized on a fresh machine?**
    > *Answer:* Hibernate auto-creates/updates the MySQL tables on port `3306` (`createDatabaseIfNotExist=true`), and `DataInitializer` + `HolidayPlanInitializer` automatically seed realistic routes, buses, schedules, holiday plans, and demo accounts when the database is empty. You can also import `database/busgo_schema.sql` and `database/busgo_seed_data.sql` directly in MySQL Workbench.
+
+### 🎬 Screenshots
+<img width="1920" height="1020" alt="image" src="https://github.com/user-attachments/assets/b93987d9-7c96-4f1e-bf3d-b88a222a35ec" />
+<img width="1920" height="1020" alt="image" src="https://github.com/user-attachments/assets/0519e45f-91ad-4dae-9605-db1061a16e6c" />
+<img width="1920" height="1020" alt="image" src="https://github.com/user-attachments/assets/a2f12bb4-80a3-40b5-884f-6c4dd2042f83" />
+<img width="1920" height="1020" alt="image" src="https://github.com/user-attachments/assets/75a9b7e4-79db-43b4-ae1f-7895d188adb6" />
+<img width="1920" height="1020" alt="image" src="https://github.com/user-attachments/assets/6fd514fd-71d3-43fb-806e-a0831afbe97f" />
+<img width="1920" height="1020" alt="image" src="https://github.com/user-attachments/assets/9579fbe9-12c8-4e26-9a71-6bd34b1d4caf" />
+<img width="1920" height="1020" alt="image" src="https://github.com/user-attachments/assets/b0b66f3f-bf28-4c3b-a535-b9fd8c86e931" />
+<img width="1920" height="1020" alt="image" src="https://github.com/user-attachments/assets/a3f9b268-f0cf-4ec8-ba2f-7bf5ed37d7fd" />
+
+
+
+
+
+
+
+
