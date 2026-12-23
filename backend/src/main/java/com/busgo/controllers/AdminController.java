@@ -14,7 +14,6 @@ import java.util.*;
 
 @RestController
 @RequestMapping("/api/admin")
-@CrossOrigin(origins = "*")
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminController {
 
@@ -134,12 +133,27 @@ public class AdminController {
     }
 
     @PostMapping("/buses")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> addBus(@RequestBody AddBusRequest req) {
+        if (req.getBusNumber() == null || req.getBusNumber().isBlank()
+                || req.getOperatorName() == null || req.getOperatorName().isBlank()
+                || req.getBusType() == null || req.getBusType().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Bus number, operator name, and bus type are required."));
+        }
+        String busNumber = req.getBusNumber().trim();
+        if (busRepository.findByBusNumber(busNumber).isPresent()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Bus number '" + busNumber + "' already exists."));
+        }
+        int totalSeats = req.getTotalSeats() != null ? req.getTotalSeats() : 30;
+        if (totalSeats < 2 || totalSeats > 80) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Total seats must be between 2 and 80."));
+        }
+
         Bus bus = new Bus(
-                req.getBusNumber(),
-                req.getOperatorName(),
-                req.getBusType(),
-                req.getTotalSeats() != null ? req.getTotalSeats() : 30,
+                busNumber,
+                req.getOperatorName().trim(),
+                req.getBusType().trim(),
+                totalSeats,
                 req.getAmenities() != null ? req.getAmenities() : "WiFi,Charging Point,Water Bottle",
                 req.getRating() != null ? req.getRating() : 4.5,
                 req.getReviewsCount() != null ? req.getReviewsCount() : 0
@@ -183,12 +197,17 @@ public class AdminController {
 
         Bus saved = busRepository.save(bus);
 
-        // Auto-generate seats for this bus
-        int countPerDeck = saved.getTotalSeats() / 2;
-        for (int i = 1; i <= countPerDeck; i++) {
+        // Auto-generate seats for this bus (handles both even and odd totalSeats)
+        int lowerCount = (saved.getTotalSeats() + 1) / 2;
+        int upperCount = saved.getTotalSeats() / 2;
+        String seatType = saved.getBusType() != null && saved.getBusType().contains("SEATER") ? "SEATER" : "SLEEPER";
+        for (int i = 1; i <= lowerCount; i++) {
             boolean isWindow = (i % 3 != 2);
-            seatRepository.save(new Seat(saved, "L" + i, "LOWER", "SLEEPER", isWindow, isWindow ? 1.05 : 1.0));
-            seatRepository.save(new Seat(saved, "U" + i, "UPPER", "SLEEPER", isWindow, isWindow ? 1.0 : 0.95));
+            seatRepository.save(new Seat(saved, "L" + i, "LOWER", seatType, isWindow, isWindow ? 1.05 : 1.0));
+        }
+        for (int i = 1; i <= upperCount; i++) {
+            boolean isWindow = (i % 3 != 2);
+            seatRepository.save(new Seat(saved, "U" + i, "UPPER", seatType, isWindow, isWindow ? 1.0 : 0.95));
         }
 
         return ResponseEntity.ok(saved);
@@ -204,22 +223,18 @@ public class AdminController {
         Bus bus = busOpt.get();
 
         // Check if any schedule uses this bus
-        List<Schedule> schedules = scheduleRepository.findAll().stream()
-                .filter(s -> s.getBus() != null && s.getBus().getId().equals(id))
-                .toList();
+        List<Schedule> schedules = scheduleRepository.findByBusId(id);
 
         for (Schedule s : schedules) {
-            boolean hasBookings = bookingRepository.findAll().stream()
-                    .anyMatch(b -> b.getSchedule() != null && b.getSchedule().getId().equals(s.getId()));
-            if (hasBookings) {
+            if (bookingRepository.existsByScheduleId(s.getId())) {
                 return ResponseEntity.badRequest().body(Map.of("message",
                         "Cannot delete bus " + bus.getBusNumber() + " because it has existing bookings. Cancel or archive bookings first."));
             }
         }
 
         // Delete associated schedules safely
-        for (Schedule s : schedules) {
-            scheduleRepository.delete(s);
+        if (!schedules.isEmpty()) {
+            scheduleRepository.deleteAll(schedules);
         }
 
         // Delete seats
@@ -240,7 +255,18 @@ public class AdminController {
 
     @PostMapping("/routes")
     public ResponseEntity<?> addRoute(@RequestBody AddRouteRequest req) {
-        Route route = new Route(req.getSourceCity(), req.getDestinationCity(), req.getDistanceKm(), req.getEstimatedDurationHours());
+        if (req.getSourceCity() == null || req.getSourceCity().isBlank()
+                || req.getDestinationCity() == null || req.getDestinationCity().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Source city and destination city are required."));
+        }
+        if (req.getSourceCity().trim().equalsIgnoreCase(req.getDestinationCity().trim())) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Source and destination cities must be different."));
+        }
+        if (req.getDistanceKm() == null || req.getDistanceKm() <= 0
+                || req.getEstimatedDurationHours() == null || req.getEstimatedDurationHours() <= 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Distance and estimated duration must be positive numbers."));
+        }
+        Route route = new Route(req.getSourceCity().trim(), req.getDestinationCity().trim(), req.getDistanceKm(), req.getEstimatedDurationHours());
         return ResponseEntity.ok(routeRepository.save(route));
     }
 
@@ -252,15 +278,13 @@ public class AdminController {
         }
         List<Schedule> schedules = scheduleRepository.findByRouteId(id);
         for (Schedule s : schedules) {
-            boolean hasBookings = bookingRepository.findAll().stream()
-                    .anyMatch(b -> b.getSchedule() != null && b.getSchedule().getId().equals(s.getId()));
-            if (hasBookings) {
+            if (bookingRepository.existsByScheduleId(s.getId())) {
                 return ResponseEntity.badRequest().body(Map.of("message",
                         "Cannot delete this route because it is linked to active schedules with bookings."));
             }
         }
-        for (Schedule s : schedules) {
-            scheduleRepository.delete(s);
+        if (!schedules.isEmpty()) {
+            scheduleRepository.deleteAll(schedules);
         }
         routeRepository.deleteById(id);
         return ResponseEntity.ok(Map.of("message", "Route deleted successfully"));
@@ -274,11 +298,27 @@ public class AdminController {
 
     @PostMapping("/schedules")
     public ResponseEntity<?> addSchedule(@RequestBody AddScheduleRequest req) {
-        Bus bus = busRepository.findById(req.getBusId()).orElseThrow(() -> new RuntimeException("Bus not found"));
-        Route route = routeRepository.findById(req.getRouteId()).orElseThrow(() -> new RuntimeException("Route not found"));
+        if (req.getBusId() == null || req.getRouteId() == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Bus and route are required."));
+        }
+        if (req.getDepartureTime() == null || req.getDepartureTime().isBlank()
+                || req.getArrivalTime() == null || req.getArrivalTime().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Departure time and arrival time are required."));
+        }
+        if (req.getFare() == null || req.getFare() <= 0) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Fare must be a positive amount."));
+        }
+        Optional<Bus> busOpt = busRepository.findById(req.getBusId());
+        if (busOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Selected bus not found."));
+        }
+        Optional<Route> routeOpt = routeRepository.findById(req.getRouteId());
+        if (routeOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Selected route not found."));
+        }
 
         Schedule schedule = new Schedule(
-                bus, route, req.getDepartureTime(), req.getArrivalTime(),
+                busOpt.get(), routeOpt.get(), req.getDepartureTime().trim(), req.getArrivalTime().trim(),
                 req.getFare(), req.getBoardingPoint(), req.getDroppingPoint()
         );
         return ResponseEntity.ok(scheduleRepository.save(schedule));
@@ -290,9 +330,7 @@ public class AdminController {
         if (!scheduleRepository.existsById(id)) {
             return ResponseEntity.notFound().build();
         }
-        boolean hasBookings = bookingRepository.findAll().stream()
-                .anyMatch(b -> b.getSchedule() != null && b.getSchedule().getId().equals(id));
-        if (hasBookings) {
+        if (bookingRepository.existsByScheduleId(id)) {
             return ResponseEntity.badRequest().body(Map.of("message",
                     "Cannot delete schedule because it has existing bookings."));
         }
@@ -314,7 +352,11 @@ public class AdminController {
 
     @PostMapping("/users/{id}/toggle-role")
     public ResponseEntity<?> toggleRole(@PathVariable Long id) {
-        User user = userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found"));
+        Optional<User> userOpt = userRepository.findById(id);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        User user = userOpt.get();
         if ("ROLE_ADMIN".equals(user.getRole())) {
             user.setRole("ROLE_USER");
         } else {

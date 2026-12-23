@@ -183,17 +183,17 @@ export default function AiAssistantPage() {
     setInput('');
     setSessionStarted(true);
 
-    const userMsg = { id: Date.now(), role: 'user', text: msg, time: getTime() };
+    const userMsg = { id: Date.now(), role: 'user', text: msg, time: getCurrentTimeString() };
     setMessages((prev) => [...prev, userMsg]);
     setLoading(true);
 
     try {
       const res = await api.chatAi(msg);
-      const botMsg = { id: Date.now() + 1, role: 'bot', text: res.reply, time: getTime() };
+      const botMsg = { id: Date.now() + 1, role: 'bot', text: res.reply, time: getCurrentTimeString() };
       setMessages((prev) => [...prev, botMsg]);
     } catch {
       setMessages((prev) => [...prev, {
-        id: Date.now() + 1, role: 'bot', time: getTime(),
+        id: Date.now() + 1, role: 'bot', time: getCurrentTimeString(),
         text: '⚠️ I\'m having trouble connecting to the server right now.\n\nQuick answers:\n• Promo code: **BUSGO100** (₹100 off)\n• Cancel: My Bookings → Cancel Ticket\n• Support: 1800-BUS-GO-24\n\nPlease try again in a moment!',
       }]);
     } finally {
@@ -208,7 +208,7 @@ export default function AiAssistantPage() {
 
   const clearChat = () => {
     setMessages([{
-      id: Date.now(), role: 'bot', time: getTime(),
+      id: Date.now(), role: 'bot', time: getCurrentTimeString(),
       text: `Chat cleared! 🔄 Starting fresh. How can I help you today, ${user?.name?.split(' ')[0] || 'traveler'}?`,
     }]);
     setSessionStarted(false);

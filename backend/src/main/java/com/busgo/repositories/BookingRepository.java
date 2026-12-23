@@ -11,6 +11,8 @@ import java.util.Optional;
 public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Booking> findByUserIdOrderByBookingTimeDesc(Long userId);
     Optional<Booking> findByBookingReference(String bookingReference);
+    boolean existsByBookingReference(String bookingReference);
+    boolean existsByScheduleId(Long scheduleId);
     List<Booking> findByScheduleIdAndJourneyDateAndBookingStatus(Long scheduleId, LocalDate journeyDate, String bookingStatus);
     long countByBookingStatus(String bookingStatus);
 }

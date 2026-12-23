@@ -14,7 +14,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/bookings")
-@CrossOrigin(origins = "*")
 public class BookingController {
 
     @Autowired
@@ -43,9 +42,14 @@ public class BookingController {
     }
 
     @GetMapping("/{reference}")
-    public ResponseEntity<?> getBookingByRef(@PathVariable String reference) {
+    public ResponseEntity<?> getBookingByRef(@PathVariable String reference, @AuthenticationPrincipal User user) {
+        if (user == null) {
+            return ResponseEntity.status(401).body(Map.of("message", "Unauthorized"));
+        }
         try {
-            return ResponseEntity.ok(bookingService.getBookingByReference(reference));
+            return ResponseEntity.ok(bookingService.getBookingByReference(reference, user));
+        } catch (SecurityException ex) {
+            return ResponseEntity.status(403).body(Map.of("message", ex.getMessage()));
         } catch (Exception ex) {
             return ResponseEntity.status(404).body(Map.of("message", "Booking reference not found"));
         }

@@ -22,10 +22,16 @@ export const AuthProvider = ({ children }) => {
         try {
           setUser(JSON.parse(savedUser));
           // Refresh profile in background
-          const fresh = await api.getProfile().catch(() => null);
-          if (fresh) {
-            setUser(fresh);
-            localStorage.setItem('busgo_user', JSON.stringify(fresh));
+          try {
+            const fresh = await api.getProfile();
+            if (fresh) {
+              setUser(fresh);
+              localStorage.setItem('busgo_user', JSON.stringify(fresh));
+            }
+          } catch (profileErr) {
+            if (profileErr?.status === 401 || profileErr?.status === 403) {
+              logout();
+            }
           }
         } catch {
           logout();

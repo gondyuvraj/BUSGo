@@ -61,9 +61,7 @@ BUSGo/
 │   │   ├── services/              # BusService, BookingService, AiAssistantService
 │   │   └── util/                  # DataInitializer (Auto-seeds realistic data)
 │   ├── src/main/resources/
-│   │   ├── application.properties # Master configuration
-│   │   ├── application-dev.properties   # H2 in-memory MySQL mode (zero config)
-│   │   └── application-mysql.properties # Live MySQL 8.0 connection
+│   │   └── application.properties # MySQL & JWT configuration (env vars)
 │   └── pom.xml
 │
 ├── frontend/                      # React 19 / Vite
@@ -99,24 +97,26 @@ BUSGo/
 
 ### Step 1: Start Backend Server
 
-```bash
-cd d:/BUSGo/backend
+Ensure **MySQL 8.0** is running locally on port `3306` (the `busgo` database is created automatically on startup if it does not exist).
 
-# Run with Maven (Starts on http://localhost:8080)
+**Windows PowerShell:**
+```powershell
+cd D:\MyProjects\BUSGo\backend
+$env:DB_PASSWORD="your_mysql_password"
+$env:JWT_SECRET="replace-with-a-secret-key-at-least-32-characters-long"
 mvn spring-boot:run
 ```
 
-> **Note:** The backend is configured in dual-mode. By default, it automatically uses an in-memory MySQL-compatible database seeded with realistic luxury routes (Mumbai, Pune, Bangalore, Hyderabad, Delhi, Jaipur, Goa), verified buses, and test users.
-> To connect to your local MySQL server directly, specify `spring.profiles.active=mysql` in `application.properties` or set your `DB_PASSWORD` environment variable.
+> **Note:** Never commit real passwords or JWT secrets to GitHub. Configure `DB_PASSWORD` and `JWT_SECRET` as environment variables (or pass `DB_URL` / `DB_USERNAME` to override defaults). On first run against an empty database, `DataInitializer` and `HolidayPlanInitializer` automatically seed realistic routes, buses, schedules, holiday plans, and demo users.
 
 ---
 
 ### Step 2: Start Frontend Server
 
-```bash
-cd d:/BUSGo/frontend
+```powershell
+cd D:\MyProjects\BUSGo\frontend
 
-# Install dependencies (already installed)
+# Install dependencies (first time only)
 npm install
 
 # Start Vite Development Server (Runs on http://localhost:5173)
@@ -158,5 +158,5 @@ The application includes one-click quick-fill buttons on the Sign In page for im
    > *Answer:* Before saving any booking in `BookingService.java`, a transactional query searches all existing bookings for that exact schedule ID and journey date having status `CONFIRMED`. If any requested seat is found in the booked set, the request is immediately rejected with a 400 Bad Request error.
 2. **How is security handled across endpoints?**
    > *Answer:* We use stateless Spring Security with JWT tokens. The client sends a `Bearer <token>` header on authenticated requests. Role-based method security (`@PreAuthorize("hasRole('ADMIN')")`) protects all administrative CRUD operations.
-3. **Can the platform run with or without an active MySQL service?**
-   > *Answer:* Yes! We configured a dual profile system. It can connect directly to MySQL on port 3306 using `schema.sql` and `busgo_seed_data.sql`, and also provides a zero-setup H2 MySQL mode so examiners can run the full project immediately on any computer.
+3. **How is the database initialized on a fresh machine?**
+   > *Answer:* Hibernate auto-creates/updates the MySQL tables on port `3306` (`createDatabaseIfNotExist=true`), and `DataInitializer` + `HolidayPlanInitializer` automatically seed realistic routes, buses, schedules, holiday plans, and demo accounts when the database is empty. You can also import `database/busgo_schema.sql` and `database/busgo_seed_data.sql` directly in MySQL Workbench.

@@ -150,15 +150,15 @@ export default function AppDrawer({ isOpen, onClose }) {
     if (!clean || aiLoading) return;
 
     setAiInput('');
-    setAiMessages(prev => [...prev, { id: Date.now(), role: 'user', text: clean, time: getTime() }]);
+    setAiMessages(prev => [...prev, { id: Date.now(), role: 'user', text: clean, time: getDrawerTimeString() }]);
     setAiLoading(true);
 
     try {
       const res = await api.chatAi(clean);
-      setAiMessages(prev => [...prev, { id: Date.now() + 1, role: 'bot', text: res.reply, time: getTime() }]);
+      setAiMessages(prev => [...prev, { id: Date.now() + 1, role: 'bot', text: res.reply, time: getDrawerTimeString() }]);
     } catch {
       setAiMessages(prev => [...prev, {
-        id: Date.now() + 1, role: 'bot', time: getTime(),
+        id: Date.now() + 1, role: 'bot', time: getDrawerTimeString(),
         text: '⚠️ Server unreachable right now.\n\nQuick answers:\n• Promo: BUSGO100 (₹100 off)\n• Cancel: My Bookings → Cancel Ticket\n• Help: 1800-BUS-GO-24',
       }]);
     } finally {

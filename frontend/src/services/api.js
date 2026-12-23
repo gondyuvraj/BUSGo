@@ -24,7 +24,9 @@ async function request(endpoint, options = {}) {
 
     if (!res.ok) {
       const errorMsg = data?.message || data?.error || `Request failed with status ${res.status}`;
-      throw new Error(errorMsg);
+      const error = new Error(errorMsg);
+      error.status = res.status;
+      throw error;
     }
     return data;
   } catch (err) {

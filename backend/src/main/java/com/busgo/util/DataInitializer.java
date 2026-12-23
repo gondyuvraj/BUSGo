@@ -83,11 +83,16 @@ public class DataInitializer implements CommandLineRunner {
         // 4. Create Seats for each bus
         List<Bus> allBuses = List.of(b1, b2, b3, b4, b5);
         for (Bus bus : allBuses) {
-            int countPerDeck = bus.getTotalSeats() / 2;
-            for (int i = 1; i <= countPerDeck; i++) {
+            int lowerCount = (bus.getTotalSeats() + 1) / 2;
+            int upperCount = bus.getTotalSeats() / 2;
+            String seatType = bus.getBusType() != null && bus.getBusType().contains("SEATER") ? "SEATER" : "SLEEPER";
+            for (int i = 1; i <= lowerCount; i++) {
                 boolean isWindow = (i % 3 != 2);
-                seatRepository.save(new Seat(bus, "L" + i, "LOWER", "SLEEPER", isWindow, isWindow ? 1.05 : 1.0));
-                seatRepository.save(new Seat(bus, "U" + i, "UPPER", "SLEEPER", isWindow, isWindow ? 1.0 : 0.95));
+                seatRepository.save(new Seat(bus, "L" + i, "LOWER", seatType, isWindow, isWindow ? 1.05 : 1.0));
+            }
+            for (int i = 1; i <= upperCount; i++) {
+                boolean isWindow = (i % 3 != 2);
+                seatRepository.save(new Seat(bus, "U" + i, "UPPER", seatType, isWindow, isWindow ? 1.0 : 0.95));
             }
         }
 

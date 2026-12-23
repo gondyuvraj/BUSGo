@@ -510,7 +510,7 @@ export default function CheckoutModal({ bookingData, onClose, onSuccess }) {
                       <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', marginBottom: '0.75rem' }}>Select UPI App</div>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.65rem' }}>
                         {UPI_APPS.map(app => (
-                          <button key={app.id} type="button" onClick={() => { setSelectedUpiApp(app.id); setUpiId(user?.email?.split('@')[0] + app.handle || app.handle); }} style={{
+                          <button key={app.id} type="button" onClick={() => { setSelectedUpiApp(app.id); setUpiId((user?.email ? user.email.split('@')[0] : 'traveler') + app.handle); }} style={{
                             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px',
                             padding: '0.85rem 0.5rem', borderRadius: '14px', cursor: 'pointer',
                             background: selectedUpiApp === app.id ? app.bg : '#F8FAFC',

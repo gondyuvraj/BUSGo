@@ -332,6 +332,9 @@ export default function SeatMap({ scheduleId, journeyDate, baseFare, _busInfo, b
 
   useEffect(() => {
     let mounted = true;
+    setLoading(true);
+    setErrorMsg(null);
+    setSelectedSeats([]);
     api.getSeats(scheduleId, journeyDate)
       .then(data => { if (mounted) { setSeats(data || []); setLoading(false); } })
       .catch(() => { if (mounted) { setErrorMsg('Failed to load seat layout. Refresh to retry.'); setLoading(false); } });

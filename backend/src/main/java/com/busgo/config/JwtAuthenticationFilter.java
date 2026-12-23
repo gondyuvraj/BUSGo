@@ -33,8 +33,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             "/api/auth/**",
             "/api/health",
             "/api/buses/**",
-            "/api/ai/**",
-            "/h2-console/**"
+            "/api/holiday-plans/**",
+            "/api/ai/**"
     );
 
     private final AntPathMatcher pathMatcher = new AntPathMatcher();

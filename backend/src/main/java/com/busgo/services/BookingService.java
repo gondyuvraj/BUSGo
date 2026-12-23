@@ -39,6 +39,22 @@ public class BookingService {
             throw new IllegalArgumentException("At least one seat must be selected to proceed with booking.");
         }
 
+        if (request.getTotalAmount() == null || request.getTotalAmount() <= 0) {
+            throw new IllegalArgumentException("Booking total amount must be greater than zero.");
+        }
+
+        // Trim and deduplicate requested seats
+        List<String> normalizedSeats = request.getSeatNumbers().stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .distinct()
+                .toList();
+
+        if (normalizedSeats.isEmpty()) {
+            throw new IllegalArgumentException("At least one valid seat must be selected.");
+        }
+
         // 1. REVALIDATE SEAT AVAILABILITY ON SERVER (Prevents double booking race conditions)
         List<Booking> existingActiveBookings = bookingRepository.findByScheduleIdAndJourneyDateAndBookingStatus(
                 schedule.getId(), journeyDate, "CONFIRMED");
@@ -52,24 +68,29 @@ public class BookingService {
             }
         }
 
-        for (String requestedSeat : request.getSeatNumbers()) {
-            if (alreadyBookedSeats.contains(requestedSeat.trim())) {
+        for (String requestedSeat : normalizedSeats) {
+            if (alreadyBookedSeats.contains(requestedSeat)) {
                 throw new RuntimeException("Seat " + requestedSeat + " has just been booked by another passenger. Please select alternative seats.");
             }
         }
 
         // 2. Generate unique booking reference and transaction ID
-        String bookingRef = "BG-" + (100000 + new Random().nextInt(900000));
-        String txnId = "TXN-" + System.currentTimeMillis();
+        Random random = new Random();
+        String bookingRef;
+        do {
+            bookingRef = "BG-" + (100000 + random.nextInt(900000));
+        } while (bookingRepository.existsByBookingReference(bookingRef));
+        String txnId = "TXN-" + System.currentTimeMillis() + "-" + (100 + random.nextInt(900));
 
         String passengerDetailsJson;
         try {
-            passengerDetailsJson = objectMapper.writeValueAsString(request.getPassengers());
+            passengerDetailsJson = objectMapper.writeValueAsString(
+                    request.getPassengers() != null ? request.getPassengers() : Collections.emptyList());
         } catch (JsonProcessingException e) {
             passengerDetailsJson = "[]";
         }
 
-        String seatNumbersJoined = String.join(", ", request.getSeatNumbers());
+        String seatNumbersJoined = String.join(", ", normalizedSeats);
 
         Booking booking = new Booking();
         booking.setBookingReference(bookingRef);
@@ -103,9 +124,12 @@ public class BookingService {
         }).collect(Collectors.toList());
     }
 
-    public BookingResponseDto getBookingByReference(String reference) {
+    public BookingResponseDto getBookingByReference(String reference, User user) {
         Booking booking = bookingRepository.findByBookingReference(reference)
                 .orElseThrow(() -> new RuntimeException("Booking reference not found: " + reference));
+        if (user != null && !booking.getUser().getId().equals(user.getId()) && !"ROLE_ADMIN".equals(user.getRole())) {
+            throw new SecurityException("Unauthorized: Cannot view another user's booking");
+        }
         Optional<Payment> p = paymentRepository.findByBookingId(booking.getId());
         String txn = p.map(Payment::getTransactionId).orElse("TXN-DEMO");
         return mapToDto(booking, txn);

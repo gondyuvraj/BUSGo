@@ -272,8 +272,8 @@ export default function AdminDashboard() {
       if ((busesData || []).length < 3) notifs.push({ type: 'warning', msg: 'Low fleet count — add more buses to meet demand' });
       setNotifications(notifs);
 
-      if (busesData?.length > 0) setNewSchedule(p => ({ ...p, busId: busesData[0].id }));
-      if (routesData?.length > 0) setNewSchedule(p => ({ ...p, routeId: routesData[0].id }));
+      if (busesData?.length > 0) setNewSchedule(p => ({ ...p, busId: p.busId || busesData[0].id }));
+      if (routesData?.length > 0) setNewSchedule(p => ({ ...p, routeId: p.routeId || routesData[0].id }));
     } catch (err) {
       showToast(err.message || 'Failed to load dashboard data', 'error');
     } finally {
